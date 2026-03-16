@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scenias - Sistema de planificación creativa</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <!-- LOGIN OVERLAY -->
+    <div class="login-overlay" id="login-overlay">
+        <div class="login-box">
+            <div class="login-logo">
+                <div class="logo-icon"><i class="fas fa-film"></i></div>
+                <span class="logo-text">scenias</span>
+            </div>
+            <p class="login-subtitle">Sistema de planificación creativa</p>
+            <p class="login-desc">Colabora en tiempo real con tu equipo para planificar contenido visual educativo.</p>
+            <button class="btn-google-login" id="btn-google-login">
+                <svg width="18" height="18" viewBox="0 0 48 48">
+                    <path fill="#EA4335"
+                        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                    <path fill="#4285F4"
+                        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+                    <path fill="#FBBC05"
+                        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+                    <path fill="#34A853"
+                        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+                </svg>
+                Iniciar sesión con Google
+            </button>
+            <p class="login-footer">Todos los miembros del equipo pueden ver y editar el contenido.</p>
+        </div>
+    </div>
+
+    <!-- HEADER -->
+    <header class="main-header">
+        <div class="header-left">
+            <div class="logo">
+                <div class="logo-icon"><i class="fas fa-film"></i></div>
+                <span class="logo-text">scenias</span>
+            </div>
+            <span class="header-subtitle">Sistema de planificación creativa</span>
+        </div>
+        <div class="header-center">
+            <button class="btn-inicio" id="btn-inicio">INICIO</button>
+            <div class="search-bar">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Buscar" id="search-input">
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="user-info" id="user-info">
+                <span class="user-name" id="user-name"></span>
+                <div class="user-avatar" id="user-avatar">
+                    <i class="fas fa-user"></i>
+                </div>
+                <button class="btn-logout" id="btn-logout" title="Cerrar sesión">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+        <!-- DASHBOARD VIEW -->
+        <div id="dashboard-view" class="view active">
+            <section class="section-recientes">
+                <h2 class="section-title">Imágenes recientes</h2>
+                <div class="recientes-grid" id="recientes-grid"></div>
+            </section>
+            <section class="section-cursos">
+                <h2 class="section-title">Cursos</h2>
+                <div class="cursos-grid" id="cursos-grid"></div>
+            </section>
+        </div>
+
+        <!-- COURSE DETAIL VIEW -->
+        <div id="course-view" class="view">
+            <div class="course-header-info">
+                <h1 class="course-title" id="course-title"></h1>
+                <div class="course-stats">
+                    <div class="stat-box stat-proyectos">
+                        <span class="stat-label">Proyectos</span>
+                        <span class="stat-value" id="course-projects-count">0</span>
+                    </div>
+                    <div class="stat-box stat-tiempo">
+                        <span class="stat-label">Tiempo total</span>
+                        <span class="stat-value" id="course-total-time">00:00:00</span>
+                    </div>
+                </div>
+            </div>
+            <div class="projects-grid" id="projects-grid"></div>
+        </div>
+
+        <!-- PROJECT DETAIL VIEW -->
+        <div id="video-view" class="view">
+            <div class="video-header-info">
+                <div class="video-title-wrap">
+                    <h1 class="video-title" id="video-title"></h1>
+                </div>
+                <div class="video-stats">
+                    <div class="stat-box">
+                        <span class="stat-label">Estado</span>
+                        <select class="status-select" id="video-status-select">
+                            <option value="pendiente">Pendiente</option>
+                            <option value="progreso">En Progreso</option>
+                            <option value="grabado">Grabado</option>
+                        </select>
+                    </div>
+                    <div class="stat-box stat-tiempo">
+                        <span class="stat-label">Tiempo</span>
+                        <span class="stat-value" id="video-time">00:00 min</span>
+                    </div>
+                </div>
+            </div>
+            <div class="video-tabs">
+                <button class="tab active" data-tab="descripcion" id="tab-descripcion">Descripción</button>
+                <span class="tab-separator">&gt;</span>
+                <button class="tab" data-tab="guion" id="tab-guion">Guión</button>
+            </div>
+            <div class="tab-content" id="tab-content-descripcion">
+                <textarea class="descripcion-textarea" id="descripcion-text"
+                    placeholder="Escribe la descripción del proyecto aquí..."></textarea>
+            </div>
+            <div class="tab-content" id="tab-content-guion" style="display:none;">
+                <textarea class="guion-textarea" id="guion-text" placeholder="Escribe el guión aquí..."></textarea>
+            </div>
+            <div class="storyboard-section">
+                <div class="storyboard-header">
+                    <h2 class="section-title">StoryBoard</h2>
+                    <div class="storyboard-actions">
+                        <button class="btn-bulk-upload" id="btn-bulk-upload" title="Subir múltiples imágenes">
+                            <i class="fas fa-images"></i> Subir imágenes
+                        </button>
+                        <button class="btn-slideshow" id="btn-slideshow" title="Ver presentación">
+                            <i class="fas fa-play-circle"></i> Presentación
+                        </button>
+                    </div>
+                </div>
+                <div id="storyboard-container"></div>
+                <button class="btn-agregar-escena" id="btn-agregar-escena">
+                    <i class="fas fa-plus"></i> AGREGAR ESCENA
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- HIDDEN FILE INPUTS -->
+    <input type="file" id="file-input-frame" accept="image/*" style="display:none">
+    <input type="file" id="file-input-bulk" accept="image/*" multiple style="display:none">
+
+    <!-- MODAL ADD COURSE -->
+    <div class="modal-overlay" id="modal-add-course">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Nuevo Curso</h3>
+                <button class="modal-close" data-modal="modal-add-course"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <label>Nombre del curso</label>
+                <input type="text" id="input-course-name" placeholder="Ej: Aritmética">
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" data-modal="modal-add-course">Cancelar</button>
+                <button class="btn-confirm" id="btn-confirm-course">Crear curso</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ADD PROJECT -->
+    <div class="modal-overlay" id="modal-add-project">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Nuevo Proyecto</h3>
+                <button class="modal-close" data-modal="modal-add-project"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <label>Título del proyecto</label>
+                <input type="text" id="input-project-title" placeholder="Ej: Teoria de conjuntos parte 1">
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" data-modal="modal-add-project">Cancelar</button>
+                <button class="btn-confirm" id="btn-confirm-project">Crear proyecto</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL TRANSITION SELECTOR -->
+    <div class="modal-overlay" id="modal-transition">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h3>Tipo de Transición</h3>
+                <button class="modal-close" data-modal="modal-transition"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body transition-options" id="transition-options">
+                <button class="transition-opt" data-transition="none"><i class="fas fa-ban"></i> Ninguna</button>
+                <button class="transition-opt" data-transition="fade"><i class="fas fa-adjust"></i> Fundido</button>
+                <button class="transition-opt" data-transition="slide-left"><i class="fas fa-arrow-left"></i> Deslizar
+                    Izq.</button>
+                <button class="transition-opt" data-transition="slide-right"><i class="fas fa-arrow-right"></i> Deslizar
+                    Der.</button>
+                <button class="transition-opt" data-transition="zoom-in"><i class="fas fa-search-plus"></i> Zoom
+                    In</button>
+                <button class="transition-opt" data-transition="zoom-out"><i class="fas fa-search-minus"></i> Zoom
+                    Out</button>
+                <button class="transition-opt" data-transition="flip"><i class="fas fa-sync-alt"></i> Voltear</button>
+                <button class="transition-opt" data-transition="dissolve"><i class="fas fa-water"></i> Disolver</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT SCENE NAME -->
+    <div class="modal-overlay" id="modal-edit-scene">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h3>Editar Escena</h3>
+                <button class="modal-close" data-modal="modal-edit-scene"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <label>Nombre de la escena</label>
+                <input type="text" id="input-scene-name" placeholder="Nombre de la escena">
+                <label style="margin-top:12px">Descripción</label>
+                <textarea id="input-scene-desc" placeholder="Descripción de la escena..." rows="3"
+                    style="width:100%;padding:10px;border:1px solid #e0e0e0;border-radius:6px;font-family:var(--font);font-size:13px;resize:vertical;outline:none;"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" data-modal="modal-edit-scene">Cancelar</button>
+                <button class="btn-confirm" id="btn-confirm-scene-edit">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL FRAME DESCRIPTION -->
+    <div class="modal-overlay" id="modal-frame-desc">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h3>Descripción del Frame</h3>
+                <button class="modal-close" data-modal="modal-frame-desc"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <label>Etiqueta</label>
+                <input type="text" id="input-frame-label" placeholder="Ej: Transición 1">
+                <label style="margin-top:12px">Notas</label>
+                <textarea id="input-frame-notes" placeholder="Notas sobre este frame..." rows="3"
+                    style="width:100%;padding:10px;border:1px solid #e0e0e0;border-radius:6px;font-family:var(--font);font-size:13px;resize:vertical;outline:none;"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" data-modal="modal-frame-desc">Cancelar</button>
+                <button class="btn-confirm" id="btn-confirm-frame-desc">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LIGHTBOX IMAGE PREVIEW -->
+    <div class="lightbox" id="lightbox">
+        <button class="lightbox-close" id="lightbox-close"><i class="fas fa-times"></i></button>
+        <button class="lightbox-prev" id="lightbox-prev"><i class="fas fa-chevron-left"></i></button>
+        <button class="lightbox-next" id="lightbox-next"><i class="fas fa-chevron-right"></i></button>
+        <div class="lightbox-content">
+            <img src="" alt="Preview" id="lightbox-img">
+            <div class="lightbox-caption" id="lightbox-caption"></div>
+        </div>
+    </div>
+
+    <!-- SLIDESHOW -->
+    <div class="slideshow-overlay" id="slideshow-overlay">
+        <div class="slideshow-controls">
+            <button class="slideshow-btn" id="slideshow-prev-btn"><i class="fas fa-backward"></i></button>
+            <button class="slideshow-btn" id="slideshow-play-btn"><i class="fas fa-pause"></i></button>
+            <button class="slideshow-btn" id="slideshow-next-btn"><i class="fas fa-forward"></i></button>
+            <button class="slideshow-btn" id="slideshow-close-btn"><i class="fas fa-times"></i></button>
+            <span class="slideshow-counter" id="slideshow-counter">1 / 1</span>
+        </div>
+        <div class="slideshow-stage" id="slideshow-stage">
+            <img src="" alt="" id="slideshow-img" class="slideshow-img">
+        </div>
+        <div class="slideshow-transition-label" id="slideshow-transition-label"></div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Firebase SDK (compat v9 - CDN) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
+
+    <!-- Firebase Config (antes de app.js) -->
+    <script src="firebase-config.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
