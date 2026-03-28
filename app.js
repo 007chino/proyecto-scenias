@@ -44,22 +44,138 @@ let unsubProjects = {};
 // Current authenticated user
 let currentUser = null;
 
+// Admin email (UPDATE THIS)
+const ADMIN_EMAIL = '141002@unsaac.edu.pe';
+
+// Current user role: 'admin', 'editor', 'viewer'
+let currentRole = 'viewer';
+let isAuthorized = false;
+
+// Admin panel current tab
+let adminCurrentTab = 'users';
+
+// ====== ROLE HELPERS ======
+function isAdmin() { return currentRole === 'admin'; }
+function canEdit() { return isAuthorized && (currentRole === 'admin' || currentRole === 'editor'); }
+function canView() { return isAuthorized; }
+
+function getRoleLabel(role) {
+    return { admin: 'Admin', editor: 'Editor', viewer: 'Visualizador' }[role] || role;
+}
+
+function getRoleColor(role) {
+    return { admin: '#6c63ff', editor: '#00b894', viewer: '#999' }[role] || '#999';
+}
+
 // ====== AUTHENTICATION ======
 function initAuth() {
     auth.onAuthStateChanged(function (user) {
         if (user) {
             currentUser = user;
-            document.getElementById('login-overlay').classList.add('hidden');
-            showUserInfo(user);
-            navigateTo('dashboard');
-            startCoursesListener();
+            // Save/update user profile and get role/auth status
+            saveUserProfileAndGetAuth(user).then(function (data) {
+                currentRole = data.role;
+                isAuthorized = data.isAuthorized;
+
+                if (!isAuthorized && !isAdmin()) {
+                    // Not authorized - show access denied
+                    document.getElementById('login-overlay').classList.add('hidden');
+                    document.getElementById('denied-user-email').textContent = user.email;
+                    document.getElementById('modal-access-denied').classList.add('active');
+                } else {
+                    document.getElementById('modal-access-denied').classList.remove('active');
+                    document.getElementById('login-overlay').classList.add('hidden');
+                    showUserInfo(user);
+                    applyRoleRestrictions();
+                    navigateTo('dashboard');
+                    startCoursesListener();
+                    if (isAdmin()) {
+                        startPendingUsersListener();
+                    }
+                }
+            }).catch(function (err) {
+                console.error('Error obteniendo rol:', err);
+                toast('Error al verificar permisos');
+            });
         } else {
             currentUser = null;
+            currentRole = 'viewer';
+            isAuthorized = false;
             document.getElementById('login-overlay').classList.remove('hidden');
+            document.getElementById('modal-access-denied').classList.remove('active');
             hideUserInfo();
             stopAllListeners();
             appState.courses = [];
         }
+    });
+}
+
+function saveUserProfileAndGetAuth(user) {
+    var userRef = db.collection('users').doc(user.uid);
+    return userRef.get().then(function (doc) {
+        var isSystemAdmin = (user.email === ADMIN_EMAIL);
+
+        if (!doc.exists) {
+            // New user registration
+            var role = isSystemAdmin ? 'admin' : 'viewer';
+            var authorized = isSystemAdmin; // Admin is auto-authorized
+
+            var userData = {
+                uid: user.uid,
+                email: user.email,
+                displayName: user.displayName || '',
+                photoURL: user.photoURL || '',
+                role: role,
+                isAuthorized: authorized,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                lastLogin: firebase.firestore.FieldValue.serverTimestamp()
+            };
+
+            return userRef.set(userData).then(function () {
+                return { role: role, isAuthorized: authorized };
+            });
+        } else {
+            // Update user info and check for admin correction
+            var data = doc.data();
+            var updates = {
+                lastLogin: firebase.firestore.FieldValue.serverTimestamp(),
+                displayName: user.displayName || '',
+                photoURL: user.photoURL || ''
+            };
+
+            var finalRole = data.role || 'viewer';
+            var finalAuth = data.isAuthorized || false;
+
+            if (isSystemAdmin) {
+                finalRole = 'admin';
+                finalAuth = true;
+                if (data.role !== 'admin' || data.isAuthorized !== true) {
+                    updates.role = 'admin';
+                    updates.isAuthorized = true;
+                }
+            }
+
+            userRef.update(updates);
+            return { role: finalRole, isAuthorized: finalAuth };
+        }
+    });
+}
+
+function applyRoleRestrictions() {
+    var adminPanelBtn = document.getElementById('btn-admin-panel');
+    adminPanelBtn.style.display = isAdmin() ? 'flex' : 'none';
+
+    // Toggle Visibility of Create/Delete elements based on canEdit()
+    const canUserEdit = canEdit();
+
+    // Deletion buttons
+    document.querySelectorAll('.course-card-delete, .project-card-delete, .btn-delete, .btn-frame-delete').forEach(btn => {
+        btn.style.setProperty('display', canUserEdit ? 'flex' : 'none', 'important');
+    });
+
+    // Addition buttons/cards
+    document.querySelectorAll('.course-card-add, .project-card-add, .btn-agregar-escena, .btn-bulk-upload, .frame-card-add').forEach(btn => {
+        btn.style.setProperty('display', canUserEdit ? 'flex' : 'none', 'important');
     });
 }
 
@@ -80,7 +196,13 @@ function logout() {
 function showUserInfo(user) {
     const nameEl = document.getElementById('user-name');
     const avatarEl = document.getElementById('user-avatar');
+    const roleBadge = document.getElementById('role-badge');
     nameEl.textContent = user.displayName || user.email || 'Usuario';
+    if (roleBadge) {
+        roleBadge.textContent = getRoleLabel(currentRole);
+        roleBadge.style.background = getRoleColor(currentRole);
+        roleBadge.style.display = 'inline-block';
+    }
     if (user.photoURL) {
         avatarEl.innerHTML = '<img src="' + user.photoURL + '" alt="Avatar" referrerpolicy="no-referrer">';
     } else {
@@ -91,6 +213,105 @@ function showUserInfo(user) {
 function hideUserInfo() {
     document.getElementById('user-name').textContent = '';
     document.getElementById('user-avatar').innerHTML = '<i class="fas fa-user"></i>';
+    var roleBadge = document.getElementById('role-badge');
+    if (roleBadge) roleBadge.style.display = 'none';
+}
+
+// ====== ADMIN PANEL ======
+function openAdminPanel() {
+    if (!isAdmin()) return;
+    switchAdminTab('users');
+    showModal('modal-admin-panel');
+    loadAdminUsers();
+}
+
+function switchAdminTab(tab) {
+    adminCurrentTab = tab;
+    document.getElementById('admin-tab-users').classList.toggle('active', tab === 'users');
+    document.getElementById('admin-tab-pending').classList.toggle('active', tab === 'pending');
+    loadAdminUsers();
+}
+
+function loadAdminUsers() {
+    var listEl = document.getElementById('admin-users-list');
+    listEl.innerHTML = '<p style="color:#999;font-size:13px;text-align:center;padding:20px">Cargando...</p>';
+    var q = (adminCurrentTab === 'pending')
+        ? db.collection('users').where('isAuthorized', '==', false)
+        : db.collection('users');
+
+    q.orderBy('createdAt', 'desc').get().then(function (snap) {
+        if (snap.empty) {
+            listEl.innerHTML = '<p style="color:#999;font-size:13px;text-align:center;padding:20px">No hay usuarios en esta lista.</p>';
+            return;
+        }
+        var html = '<table class="admin-table"><thead><tr>' +
+            '<th>Usuario</th><th>Email</th><th>Estado</th><th>Rol</th>' +
+            '</tr></thead><tbody>';
+        snap.forEach(function (doc) {
+            var u = doc.data();
+            var isSelf = currentUser && doc.id === currentUser.uid;
+            var roleColor = getRoleColor(u.role);
+            var avatar = u.photoURL
+                ? '<img src="' + u.photoURL + '" class="admin-user-avatar" referrerpolicy="no-referrer">'
+                : '<div class="admin-user-avatar-placeholder"><i class="fas fa-user"></i></div>';
+
+            var authToggle = isSelf ? (u.isAuthorized ? '✅ Autorizado' : '❌ Pendiente') :
+                '<button class="btn-auth-toggle ' + (u.isAuthorized ? 'authorized' : 'pending') + '" onclick="toggleUserAuth(\'' + doc.id + '\', ' + !u.isAuthorized + ')">' +
+                (u.isAuthorized ? 'Autorizado' : 'Autorizar') + '</button>';
+
+            html += '<tr>' +
+                '<td><div class="admin-user-cell">' + avatar + '<span>' + escapeHtml(u.displayName || 'Sin nombre') + (isSelf ? ' <em style="color:#999;font-size:11px">(tú)</em>' : '') + '</span></div></td>' +
+                '<td style="font-size:12px;color:#666">' + escapeHtml(u.email || '') + '</td>' +
+                '<td>' + authToggle + '</td>' +
+                '<td>' + (isSelf ? '<span class="role-tag" style="background:' + roleColor + '">' + getRoleLabel(u.role) + '</span>' :
+                    '<select class="role-select" onchange="changeUserRole(\'' + doc.id + '\', this.value)">' +
+                    '<option value="admin"' + (u.role === 'admin' ? ' selected' : '') + '>Admin</option>' +
+                    '<option value="editor"' + (u.role === 'editor' ? ' selected' : '') + '>Editor</option>' +
+                    '<option value="viewer"' + (u.role === 'viewer' ? ' selected' : '') + '>Visualizador</option>' +
+                    '</select>') + '</td>' +
+                '</tr>';
+        });
+        html += '</tbody></table>';
+        listEl.innerHTML = html;
+    }).catch(function (err) {
+        console.error('Error cargando usuarios:', err);
+        listEl.innerHTML = '<p style="color:#e74c3c;font-size:13px;text-align:center;padding:20px">Error al cargar usuarios.</p>';
+    });
+}
+
+function toggleUserAuth(uid, newStatus) {
+    if (!isAdmin()) return;
+    db.collection('users').doc(uid).update({ isAuthorized: newStatus }).then(function () {
+        toast(newStatus ? 'Usuario autorizado' : 'Acceso revocado');
+        setTimeout(function () { loadAdminUsers(); }, 300);
+    }).catch(function (err) {
+        console.error('Error actualizando autorización:', err);
+        toast('Error al actualizar');
+    });
+}
+
+function changeUserRole(uid, newRole) {
+    if (!isAdmin()) return;
+    db.collection('users').doc(uid).update({ role: newRole }).then(function () {
+        toast('Rol actualizado a: ' + getRoleLabel(newRole));
+        setTimeout(function () { loadAdminUsers(); }, 500);
+    }).catch(function (err) {
+        console.error('Error actualizando rol:', err);
+        toast('Error al actualizar rol');
+    });
+}
+
+var unsubPendingUsers = null;
+function startPendingUsersListener() {
+    if (unsubPendingUsers) unsubPendingUsers();
+    unsubPendingUsers = db.collection('users').where('isAuthorized', '==', false)
+        .onSnapshot(function (snap) {
+            var countEl = document.getElementById('pending-count');
+            if (countEl) {
+                countEl.textContent = snap.size;
+                countEl.style.display = snap.size > 0 ? 'inline-flex' : 'none';
+            }
+        });
 }
 
 // ====== FIRESTORE LISTENERS (REAL-TIME) ======
@@ -126,6 +347,7 @@ function startCoursesListener() {
         });
 
         rerenderCurrentView();
+        applyRoleRestrictions();
     }, function (error) {
         console.error('Error en listener de cursos:', error);
         toast('Error al cargar cursos');
@@ -161,6 +383,7 @@ function startProjectsListener(courseId) {
             });
 
             rerenderCurrentView();
+            applyRoleRestrictions();
         }, function (error) {
             console.error('Error en listener de proyectos:', error);
         });
@@ -232,24 +455,29 @@ function updateProjectInDb(courseId, projectId, data) {
 }
 
 function deleteProjectFromDb(courseId, projectId) {
-    // Delete images from Storage for this project
-    var project = getProjectById(courseId, projectId);
-    if (project && project.scenes) {
-        project.scenes.forEach(function (scene) {
-            if (scene.frames) {
-                scene.frames.forEach(function (frame) {
-                    if (frame.imageStoragePath) {
-                        storage.ref(frame.imageStoragePath).delete().catch(function () { });
-                    }
-                });
-            }
-        });
-    }
+    // Las imágenes se gestionan en Cloudinary. 
+    // Por ahora solo eliminamos las referencias en Firestore.
     return db.collection('courses').doc(courseId).collection('projects').doc(projectId).delete();
 }
 
 function updateScenesInDb(courseId, projectId, scenes) {
-    return updateProjectInDb(courseId, projectId, { scenes: scenes });
+    var totalSeconds = 0;
+    scenes.forEach(function (scene) {
+        if (scene.frames) {
+            scene.frames.forEach(function (frame) {
+                totalSeconds += parseFloat(frame.duration) || 0;
+            });
+        }
+    });
+
+    var m = Math.floor(totalSeconds / 60);
+    var s = Math.round(totalSeconds % 60);
+    var timeString = m + ":" + String(s).padStart(2, '0');
+
+    return updateProjectInDb(courseId, projectId, { 
+        scenes: scenes,
+        time: timeString
+    });
 }
 
 // ====== IMAGE UPLOAD (Cloudinary) ======
@@ -354,6 +582,15 @@ function getProjectById(courseId, projectId) {
     var course = appState.courses.find(function (c) { return c.id === courseId; });
     if (!course) return null;
     return course.projects.find(function (p) { return p.id === projectId; }) || null;
+}
+
+function updateAllProjectTimes() {
+    // Helper para recalcular tiempos de todos los proyectos si es necesario
+    appState.courses.forEach(function(c) {
+        c.projects.forEach(function(p) {
+            updateScenesInDb(c.id, p.id, p.scenes);
+        });
+    });
 }
 
 function getCourse() {
@@ -578,6 +815,7 @@ function renderFrames(scene) {
                 '</div>' +
                 '<div class="frame-image" onclick="onFrameImageClick(\'' + scene.id + '\', \'' + frame.id + '\')" title="' + (hasImg ? 'Ver/Cambiar imagen' : 'Subir imagen') + '">' +
                 (hasImg ? '<img src="' + frame.image + '" alt="">' : '<i class="fas fa-mountain-sun"></i>') +
+                '<div class="frame-duration-tag">' + (frame.duration || 3) + 's</div>' +
                 '<div class="upload-hint">' + (hasImg ? 'Clic para cambiar' : 'Clic para subir') + '</div>' +
                 '</div>' +
                 (frame.label ? '<div class="frame-label" title="' + escapeHtml(frame.label) + '">' + escapeHtml(frame.label) + '</div>' : '') +
@@ -735,7 +973,16 @@ function addFrame(sceneId) {
     var scenes = project.scenes.map(function (s) {
         if (s.id === sceneId) {
             var frames = s.frames.slice();
-            frames.push({ id: genId(), label: '', notes: '', image: null, imageStoragePath: null, transition: 'none' });
+            frames.push({ 
+                id: genId(), 
+                label: '', 
+                notes: '', 
+                script: '', // Nuevo campo de guion
+                duration: 3, // Duración por defecto 3s
+                image: null, 
+                imageStoragePath: null, 
+                transition: 'none' 
+            });
             return Object.assign({}, s, { frames: frames });
         }
         return s;
@@ -775,8 +1022,12 @@ function editFrameDesc(sceneId, frameId) {
     if (!frame) return;
     tempState.editingFrameSceneId = sceneId;
     tempState.editingFrameId = frameId;
+    
     document.getElementById('input-frame-label').value = frame.label || '';
     document.getElementById('input-frame-notes').value = frame.notes || '';
+    document.getElementById('input-frame-script').value = frame.script || '';
+    document.getElementById('input-frame-duration').value = frame.duration || 3;
+    
     showModal('modal-frame-desc');
 }
 
@@ -785,12 +1036,20 @@ function confirmEditFrame() {
     if (!project) return;
     var label = document.getElementById('input-frame-label').value.trim();
     var notes = document.getElementById('input-frame-notes').value.trim();
+    var script = document.getElementById('input-frame-script').value.trim();
+    var duration = parseFloat(document.getElementById('input-frame-duration').value) || 3;
+
     var scenes = project.scenes.map(function (s) {
         if (s.id === tempState.editingFrameSceneId) {
             return Object.assign({}, s, {
                 frames: s.frames.map(function (f) {
                     if (f.id === tempState.editingFrameId) {
-                        return Object.assign({}, f, { label: label, notes: notes });
+                        return Object.assign({}, f, { 
+                            label: label, 
+                            notes: notes,
+                            script: script,
+                            duration: duration
+                        });
                     }
                     return f;
                 })
@@ -900,6 +1159,8 @@ function handleBulkUpload(e) {
                 notes: '',
                 image: result.url,
                 imageStoragePath: result.storagePath,
+                duration: 3,
+                script: '',
                 transition: 'fade'
             };
         });
@@ -1053,8 +1314,10 @@ function openLightbox(sceneId, frameId) {
 function showLightboxImage() {
     var f = lightboxFrames[lightboxIdx];
     document.getElementById('lightbox-img').src = f.image;
-    document.getElementById('lightbox-caption').textContent =
-        f.sceneName + ' - ' + (f.label || 'Frame ' + (lightboxIdx + 1)) + ' (' + (lightboxIdx + 1) + '/' + lightboxFrames.length + ')';
+    document.getElementById('lightbox-caption').innerHTML =
+        '<strong>' + f.sceneName + '</strong> - ' + (f.label || 'Frame ' + (lightboxIdx + 1)) + 
+        ' (' + (lightboxIdx + 1) + '/' + lightboxFrames.length + ')' +
+        (f.script ? '<div class="lightbox-script">' + escapeHtml(f.script) + '</div>' : '');
 }
 
 function closeLightbox() {
@@ -1084,7 +1347,12 @@ function startSlideshow() {
     slideshowState.playing = true;
     document.getElementById('slideshow-overlay').classList.add('active');
     showSlide();
-    slideshowState.interval = setInterval(nextSlide, 3000);
+    
+    // Iniciar con la duración del primer frame
+    var firstFrame = slideshowState.frames[0];
+    var duration = (firstFrame.duration || 3) * 1000;
+    slideshowState.interval = setTimeout(nextSlide, duration);
+    
     document.getElementById('slideshow-play-btn').innerHTML = '<i class="fas fa-pause"></i>';
 }
 
@@ -1109,34 +1377,58 @@ function showSlide() {
 
     document.getElementById('slideshow-counter').textContent =
         (slideshowState.currentIndex + 1) + ' / ' + slideshowState.frames.length;
-    document.getElementById('slideshow-transition-label').textContent =
-        tr !== 'none' ? getTransitionLabel(tr) : '';
+    document.getElementById('slideshow-transition-label').innerHTML =
+        (tr !== 'none' ? '<span>' + getTransitionLabel(tr) + '</span>' : '') +
+        (f.script ? '<div class="slideshow-script">' + escapeHtml(f.script) + '</div>' : '');
 }
 
 function nextSlide() {
+    // Si ya hay un timeout pendiente (cambio manual), lo limpiamos
+    if (slideshowState.playing) {
+        clearTimeout(slideshowState.interval);
+    }
+    
     slideshowState.currentIndex = (slideshowState.currentIndex + 1) % slideshowState.frames.length;
     showSlide();
+    
+    if (slideshowState.playing) {
+        var f = slideshowState.frames[slideshowState.currentIndex];
+        var duration = (f.duration || 3) * 1000;
+        slideshowState.interval = setTimeout(nextSlide, duration);
+    }
 }
 
 function prevSlide() {
+    if (slideshowState.playing) {
+        clearTimeout(slideshowState.interval);
+    }
+    
     slideshowState.currentIndex = (slideshowState.currentIndex - 1 + slideshowState.frames.length) % slideshowState.frames.length;
     showSlide();
+
+    if (slideshowState.playing) {
+        var f = slideshowState.frames[slideshowState.currentIndex];
+        var duration = (f.duration || 3) * 1000;
+        slideshowState.interval = setTimeout(nextSlide, duration);
+    }
 }
 
 function togglePlaySlideshow() {
     if (slideshowState.playing) {
-        clearInterval(slideshowState.interval);
+        clearTimeout(slideshowState.interval);
         slideshowState.playing = false;
         document.getElementById('slideshow-play-btn').innerHTML = '<i class="fas fa-play"></i>';
     } else {
         slideshowState.playing = true;
-        slideshowState.interval = setInterval(nextSlide, 3000);
+        var f = slideshowState.frames[slideshowState.currentIndex];
+        var duration = (f.duration || 3) * 1000;
+        slideshowState.interval = setTimeout(nextSlide, duration);
         document.getElementById('slideshow-play-btn').innerHTML = '<i class="fas fa-pause"></i>';
     }
 }
 
 function closeSlideshow() {
-    clearInterval(slideshowState.interval);
+    clearTimeout(slideshowState.interval);
     slideshowState.playing = false;
     document.getElementById('slideshow-overlay').classList.remove('active');
 }
@@ -1202,8 +1494,11 @@ function handleSearch(query) {
         container.innerHTML = '<p style="color:#999;font-size:13px;">No se encontraron resultados.</p>';
     } else {
         container.innerHTML = results.map(function (p) {
+            var firstImage = getFirstImage(p);
             return '<div class="project-card" onclick="openProject(\'' + p.courseId + '\', \'' + p.id + '\')">' +
-                '<div class="project-card-thumb"><i class="fas fa-image"></i></div>' +
+                '<div class="project-card-thumb">' +
+                (firstImage ? '<img src="' + firstImage + '" alt="">' : '<i class="fas fa-image"></i>') +
+                '</div>' +
                 '<div class="project-card-body">' +
                 '<div class="project-card-title">' + escapeHtml(p.title) + '</div>' +
                 '<div class="project-card-info">' +
@@ -1226,6 +1521,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Logout button
     document.getElementById('btn-logout').addEventListener('click', logout);
+
+    // Admin panel button
+    document.getElementById('btn-admin-panel').addEventListener('click', openAdminPanel);
 
     // INICIO
     document.getElementById('btn-inicio').addEventListener('click', function () { navigateTo('dashboard'); });

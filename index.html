@@ -35,7 +35,7 @@
                 </svg>
                 Iniciar sesión con Google
             </button>
-            <p class="login-footer">Todos los miembros del equipo pueden ver y editar el contenido.</p>
+            <p class="login-footer">Acceso controlado por roles. Contacta al administrador si no puedes acceder.</p>
         </div>
     </div>
 
@@ -57,10 +57,16 @@
         </div>
         <div class="header-right">
             <div class="user-info" id="user-info">
-                <span class="user-name" id="user-name"></span>
+                <div class="user-name-wrap">
+                    <span class="user-name" id="user-name"></span>
+                    <span class="role-badge" id="role-badge"></span>
+                </div>
                 <div class="user-avatar" id="user-avatar">
                     <i class="fas fa-user"></i>
                 </div>
+                <button class="btn-admin-panel" id="btn-admin-panel" title="Panel de administración" style="display:none">
+                    <i class="fas fa-users-cog"></i>
+                </button>
                 <button class="btn-logout" id="btn-logout" title="Cerrar sesión">
                     <i class="fas fa-sign-out-alt"></i>
                 </button>
@@ -239,17 +245,30 @@
     </div>
 
     <!-- MODAL FRAME DESCRIPTION -->
+    <!-- MODAL FRAME DESCRIPTION -->
     <div class="modal-overlay" id="modal-frame-desc">
         <div class="modal modal-sm">
             <div class="modal-header">
-                <h3>Descripción del Frame</h3>
+                <h3>Detalles del Frame</h3>
                 <button class="modal-close" data-modal="modal-frame-desc"><i class="fas fa-times"></i></button>
             </div>
             <div class="modal-body">
                 <label>Etiqueta</label>
-                <input type="text" id="input-frame-label" placeholder="Ej: Transición 1">
-                <label style="margin-top:12px">Notas</label>
-                <textarea id="input-frame-notes" placeholder="Notas sobre este frame..." rows="3"
+                <input type="text" id="input-frame-label" placeholder="Ej: Introducción">
+
+                <div style="display:flex; gap:12px; margin-top:12px">
+                    <div style="flex:1">
+                        <label>Tiempo (seg)</label>
+                        <input type="number" id="input-frame-duration" placeholder="3" min="1" step="0.5">
+                    </div>
+                </div>
+
+                <label style="margin-top:12px">Guion del frame</label>
+                <textarea id="input-frame-script" placeholder="¿Qué se dirá en este frame?..." rows="4"
+                    style="width:100%;padding:10px;border:1px solid #e0e0e0;border-radius:6px;font-family:var(--font);font-size:13px;resize:vertical;outline:none;"></textarea>
+
+                <label style="margin-top:12px">Notas internas</label>
+                <textarea id="input-frame-notes" placeholder="Notas sobre este frame..." rows="2"
                     style="width:100%;padding:10px;border:1px solid #e0e0e0;border-radius:6px;font-family:var(--font);font-size:13px;resize:vertical;outline:none;"></textarea>
             </div>
             <div class="modal-footer">
@@ -258,6 +277,7 @@
             </div>
         </div>
     </div>
+
 
     <!-- LIGHTBOX IMAGE PREVIEW -->
     <div class="lightbox" id="lightbox">
@@ -283,6 +303,51 @@
             <img src="" alt="" id="slideshow-img" class="slideshow-img">
         </div>
         <div class="slideshow-transition-label" id="slideshow-transition-label"></div>
+    </div>
+
+    <!-- MODAL ADMIN PANEL -->
+    <div class="modal-overlay" id="modal-admin-panel">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3><i class="fas fa-users-cog" style="margin-right:8px;color:#6c63ff"></i>Panel de Administración</h3>
+                <button class="modal-close" data-modal="modal-admin-panel"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="admin-tabs">
+                    <button class="admin-tab active" id="admin-tab-users" onclick="switchAdminTab('users')">
+                        <i class="fas fa-users"></i> Usuarios
+                    </button>
+                    <button class="admin-tab" id="admin-tab-pending" onclick="switchAdminTab('pending')">
+                        <i class="fas fa-clock"></i> Pendientes
+                        <span class="pending-badge" id="pending-count">0</span>
+                    </button>
+                </div>
+                <div id="admin-users-list" class="admin-users-list">
+                    <p style="color:#999;font-size:13px">Cargando usuarios...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ACCESO DENEGADO -->
+    <div class="modal-overlay" id="modal-access-denied">
+        <div class="modal modal-sm">
+            <div class="modal-header" style="border:none;padding-bottom:0">
+                <h3></h3>
+            </div>
+            <div class="modal-body" style="text-align:center;padding:32px 24px">
+                <div style="font-size:56px;margin-bottom:16px">⏳</div>
+                <h3 style="margin:0 0 12px;font-size:20px;color:#1a1a2e">Acceso Pendiente</h3>
+                <p style="color:#666;font-size:14px;line-height:1.6;margin:0 0 20px">
+                    Tu cuenta está pendiente de aprobación.<br>
+                    Un administrador debe asignarte un rol para acceder.
+                </p>
+                <p style="font-size:12px;color:#999" id="denied-user-email"></p>
+                <button class="btn-google-login" style="margin-top:8px;font-size:13px;padding:10px 20px" onclick="logout()">
+                    <i class="fas fa-sign-out-alt" style="margin-right:8px"></i>Cerrar sesión
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- TOAST NOTIFICATION -->
